@@ -4,6 +4,7 @@ const mongoose = require('mongoose');
 const cors = require('cors');
 const authRouter = require("./routes/authRoute")
 const userRouter = require("./routes/userRoute")
+const codeRouter = require("./routes/codeRoute")
 
 app.use(cors({
     origin: "*"
@@ -16,6 +17,7 @@ mongoose.connect(process.env.mongoDbLink).then(() => console.log("✅ MongoDB At
 
 app.use("/api/auth", authRouter);
 app.use("/api/user", userRouter);
+app.use("/api/code", codeRouter);
 
 
 app.get("/", (req, res) => {

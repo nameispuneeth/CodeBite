@@ -1,4 +1,4 @@
-import { useContext, useRef, useState, useEffect } from "react";
+import { useContext, useState, useEffect } from "react";
 import { ThemeContext } from "../contexts/ThemeContext";
 import PlayGroundHeader from "./PlayGroundHeader";
 import { Sun, Moon, Save, WandSparkles, PlusCircle } from 'lucide-react';
@@ -58,7 +58,6 @@ const Languages = [
 
     }
 ];
-const ApiKey = process.env.REACT_APP_API_KEY_GET;
 
 
 export default function PlayGround() {
@@ -98,62 +97,11 @@ export default function PlayGround() {
     const [isOpen, setIsOpen] = useState(false);
     const [input, setinput] = useState('');
     const [output, setoutput] = useState('');
-    let token = useRef('');
 
     let editorOptions = {
         fontSize: 17,
         wordWrap: 'on',
         fontFamily: "'Courier New', 'Fira Code', 'JetBrains Mono', monospace"
-    };
-
-    let PostData = async () => {
-        const url = 'https://judge0-ce.p.rapidapi.com/submissions/batch?base64_encoded=true';
-        const options = {
-            method: 'POST',
-            headers: {
-                'x-rapidapi-key': ApiKey,
-                'x-rapidapi-host': 'judge0-ce.p.rapidapi.com',
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                submissions: [
-                    {
-                        language_id: Languages[Ind].id,
-                        source_code: btoa(Code),
-                        stdin: btoa(input)
-                    }
-                ]
-            })
-        };
-
-        try {
-            const response = await fetch(url, options);
-            const result = await response.json();
-            token.current = result[0].token;
-            return { "error": false };
-        } catch (error) {
-            console.error(error);
-            return { "error": true };
-        }
-    };
-
-    let getData = async () => {
-        const url = `https://judge0-ce.p.rapidapi.com/submissions/batch?tokens=${token.current}&base64_encoded=true&fields=*`;
-        const options = {
-            method: 'GET',
-            headers: {
-                'x-rapidapi-key': ApiKey,
-                'x-rapidapi-host': 'judge0-ce.p.rapidapi.com'
-            }
-        };
-
-        try {
-            const response = await fetch(url, options);
-            const result = await response.json();
-            return result;
-        } catch (error) {
-            console.error(error);
-        }
     };
 
     function needsInput(code, lang) {
@@ -189,32 +137,33 @@ export default function PlayGround() {
             });
             setIsRunning(false);
             return;
-        } else {
-            let postRes = await PostData();
-            if (postRes.error) {
-                setIsRunning(false);
-                setoutput("Server Error");
-                return;
-            }
-            setTimeout(() => setoutput("Request In Queue...."), 300);
-            let status_code = 1;
-            let result;
-            while (status_code === 1 || status_code === 2) {
-                result = await getData();
-                console.log(result);
-                const submission = result?.submissions?.[0];
-                if (!submission) {
-                    setoutput("Submission data not available");
-                    setIsRunning(false);
-                    return;
-                }
-                status_code = submission.status_id;
-                if (status_code === 2) setoutput("Request Processing....");
-            }
-            if (result.submissions[0].stdout) setoutput(atob(result.submissions[0].stdout));
-            else if (result.submissions[0].compile_output) setoutput(atob(result.submissions[0].compile_output));
         }
-        setIsRunning(false);
+
+        setoutput("Running...");
+        try {
+            const response = await fetch(`${process.env.REACT_APP_API_KEY_BACKEND_URL}/api/code/run`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    language_id: currentLang.id,
+                    code: Code,
+                    stdin: input
+                })
+            });
+            const data = await response.json();
+            if (!response.ok || data.status === 'error') {
+                setoutput(data.error || "Server Error");
+            } else {
+                setoutput(data.output || "");
+            }
+        } catch (error) {
+            console.error(error);
+            setoutput("Server Error");
+        } finally {
+            setIsRunning(false);
+        }
     };
     let SaveCode = async () => {
         setSaveLoad(true);
